@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyzeEvents,eventFields,inputHash,validateObjects,EXTRACT_SCHEMA} from '../lib/analysis.js';
-import {buildEvidenceCatalog,assertEvidenceSpan,resolveEvidenceObject,groundEpisode,validateGroundingCheckpoint,groundingSchema} from '../lib/evidence-grounding.js';
+import {buildEvidenceCatalog,assertEvidenceSpan,resolveEvidenceObject,groundEpisode,validateGroundingCheckpoint,groundingSchema,relationEvidenceCatalog} from '../lib/evidence-grounding.js';
 
 const event=(id,content,type='llm_exchange')=>({id,event_type:type,event_contents:{content_jsonb:content},metadata:{}});
 const events=[event('a',{question:'Supabase를 메인 데이터 저장소로 결정할게. 😀',response:'IndexedDB만으로 시작하는 것이 합리적이야.'}),event('b',{text:'자료 원문입니다. 조건이 있을 수 있습니다.'},'page_view')];
@@ -9,6 +9,38 @@ const catalog=buildEvidenceCatalog(events);
 const unit=(field,id='a')=>catalog.units.find(unit=>unit.field===field&&unit.event_id===id);
 const candidate=(id=unit('question').evidence_id)=>({type:'decision',speaker:'user',text:'Supabase를 메인 저장소로 선택한다.',evidence:[{evidence_id:id}]});
 const supported=options=>({result:{items:options.inputData.items.map(item=>({object_index:item.object_index,verdict:'supported',reason:'선택된 사용자 원문이 해석을 직접 뒷받침함'}))}});
+
+test('long evidence is processed in batches using original offsets and one reusable Episode checkpoint',async()=>{
+ const source=[event('long',{text:'원래 문단을 그대로 보존하는 검증용 입력이에요.\n\n'.repeat(900)},'page_view')];
+ const catalog=buildEvidenceCatalog(source);
+ assert.equal(catalog.units.length,900);
+ const seen=[];
+ let batchCheckpoint;
+ const unsupported={type:'evidence',speaker:'source',text:'확인할 수 없는 근거',evidence:[{evidence_id:'missing'}]};
+ const options={events:source,legacySchema:EXTRACT_SCHEMA,validateObjects,snapshotHash:inputHash(source),instructions:'검증',
+  call:async request=>{
+   if(request.stage==='repair_evidence_objects')return {result:{repairs:[{object_index:2,object:unsupported}]}};
+   if(request.stage!=='extract_episode')return supported(request);
+   const units=request.inputData.evidence_catalog;
+   seen.push(...units.map(unit=>unit.evidence_id));
+   const ref=units.at(-1).evidence_id;
+   const objects=[{type:'evidence',speaker:'source',text:'시연용 문단',evidence:[{evidence_id:ref}]}];
+   if(ref===catalog.units.at(-1).evidence_id)objects.push(unsupported);
+   return {result:{objects}};
+  }
+ };
+ const {result}=await groundEpisode({...options,onAudit:audit=>{batchCheckpoint=audit.batch_checkpoint}});
+ assert.deepEqual(seen,catalog.units.map(unit=>unit.evidence_id));
+ assert.ok(result.grounding.batch_count>1);
+ assert.equal(result.grounding.omitted_count,1);
+ assert.ok(result.objects.at(-1).evidence[0].start>0);
+ assert.doesNotThrow(()=>validateGroundingCheckpoint(result,source,validateObjects,options.snapshotHash));
+ const ref=result.objects.at(-1).evidence[0];
+ const retained=relationEvidenceCatalog(source,[{...ref,start_offset:ref.start}]);
+ assert.deepEqual(retained.map(unit=>unit.evidence_id),[ref.evidence_id]);
+ const resumed=await groundEpisode({...options,batchCheckpoint,call:async()=>assert.fail('Completed batches should be reused')});
+ assert.deepEqual(resumed.result,result);
+});
 async function run(objects,{handler=async()=>null,onAudit=async()=>{},source=events}={}){
  return groundEpisode({events:source,legacySchema:EXTRACT_SCHEMA,validateObjects,snapshotHash:inputHash(source),instructions:'Existing classification policy unchanged.',onAudit,
   call:async options=>await handler(options)||(options.stage==='extract_episode'?{result:{objects}}:supported(options))});

@@ -131,7 +131,22 @@ async function handler(request, { params }) {
     const response=await db.from('analysis_summary_jobs').select('run_id,version,status,result,error,created_at,completed_at,progress:checkpoint->progress').in('run_id',runs.map(run=>run.id));
     if(isSummaryUnavailable(response.error))summaryAvailable=false;else{check(response.error);summaries=response.data;}
    }
-   return result({available:true,summary_available:summaryAvailable,runs:runs.map(run=>({...run,summary:publicSummary(summaries.find(job=>job.run_id===run.id))})),configured:analysisConfigured()});
+   const completedIds=runs.filter(run=>run.status==='complete').map(run=>run.id);
+   const coverageByRun=new Map();
+   if(completedIds.length){
+    const coverage=await db.from('analysis_steps').select('run_id,omitted:result->grounding->omitted_count,limited:result->grounding->limited_count')
+     .in('run_id',completedIds).eq('stage','extraction');
+    check(coverage.error);
+    for(const step of coverage.data){
+     const run=coverageByRun.get(step.run_id)||{};
+     if(Number.isInteger(step.omitted)&&step.omitted>0)run.omitted_objects=(run.omitted_objects||0)+step.omitted;
+     if(Number.isInteger(step.limited)&&step.limited>0)run.limited_objects=(run.limited_objects||0)+step.limited;
+     coverageByRun.set(step.run_id,run);
+    }
+   }
+   return result({available:true,summary_available:summaryAvailable,runs:runs.map(run=>({...run,
+    ...coverageByRun.get(run.id),
+    summary:publicSummary(summaries.find(job=>job.run_id===run.id))})),configured:analysisConfigured()});
   }
   if(path[0]==='sessions'&&path.length===3&&path[2]==='analysis'&&method==='POST'){
    if(!analysisConfigured())throw Error('AI 분석을 사용하려면 OPENAI_API_KEY를 설정하세요.');

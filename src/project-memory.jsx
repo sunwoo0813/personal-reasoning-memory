@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState} from 'react';
 import ProjectDecisionMap from './project-decision-map';
 import ProjectDecisionSuggestions from './project-decision-suggestions';
-import {FiArrowRight, FiBookOpen, FiChevronDown, FiChevronRight, FiClock, FiShare2, FiX} from 'react-icons/fi';
+import {FiArrowRight, FiBookOpen, FiCheckCircle, FiChevronRight, FiClock, FiLink, FiShare2, FiX} from 'react-icons/fi';
 
 const date = value => new Date(value).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'});
 
@@ -46,7 +46,8 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
  const [revision, reload] = useState(0);
  const [map, setMap] = useState(null);
  const [mapOpen,setMapOpen]=useState(false);
- const [relatedOpen,setRelatedOpen]=useState(false);
+ const [view,setView]=useState(null);
+ const cardRefs=useRef({}),backRef=useRef(null),lastView=useRef(null);
  const mapDialog=useRef(null);
  const mapTrigger=useRef(null);
  useEffect(()=>{
@@ -109,14 +110,34 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
  const directions=map?.current?.length?map.current:[...decisions.slice(0,1)];
  const shownIds=new Set(directions.map(item=>item.source.objectId));
  const earlier=decisions.filter(item=>!shownIds.has(item.source.objectId));
- const trail=history.slice(-3);
- return <section className="panel project-memory" aria-labelledby="memory-title">
-  <header className="memory-heading">
+ const available={decisions:earlier.length>0,flow:history.length>1,related:related.length>0};
+ const activeView=view&&available[view]?view:null;
+ useEffect(()=>{
+  if(activeView)backRef.current?.focus();
+  else if(lastView.current)cardRefs.current[lastView.current]?.focus();
+ },[activeView]);
+ const openView=name=>{lastView.current=name;setView(name)};
+ const previous=history.length>1?history[history.length-2].judgment:null;
+ const cards=[
+  available.decisions&&{key:'decisions',title:'이전 결정',Icon:FiCheckCircle,text:earlier[0].text,
+   meta:'결정 '+earlier.length+'개 · 마지막 '+shortDate(earlier[0].startedAt)},
+  available.flow&&{key:'flow',title:'판단의 흐름',Icon:FiClock,label:previous.type==='hypothesis'?'고려했던 방향':'이전 판단',text:previous.text,
+   meta:history.length+'단계 · '+shortDate(history[0].startedAt)+' → '+shortDate(history[history.length-1].startedAt)},
+  available.related&&{key:'related',title:'관련된 지난 기록',Icon:FiLink,text:related[0].item.text,
+   meta:related.length+'건'+(related[0].matches?.[0]?' · 공통 주제 '+related[0].matches[0]:'')}
+ ].filter(Boolean);
+ const details={
+  decisions:{title:'이전 결정',sub:'지금 방향에 나온 결정은 빼고 보여줘요.'},
+  flow:{title:'판단의 흐름',sub:'생각이 어떻게 바뀌어 왔는지 시간순으로 보여줘요.'},
+  related:{title:'관련된 지난 기록',sub:'다음 질문과 겹치는 주제의 지난 기록이에요.'}
+ };
+ return <section className="panel project-memory" aria-label="프로젝트 메모리">
+  {!activeView&&<header className="memory-heading">
    <FiBookOpen aria-hidden="true"/>
-   <div><h2 id="memory-title">프로젝트 메모리</h2></div>
+   <div><h2>프로젝트 메모리</h2></div>
    <button ref={mapTrigger} type="button" className="button secondary memory-map-trigger" aria-haspopup="dialog"
     onClick={()=>setMapOpen(true)}><FiShare2 aria-hidden="true"/> 의사결정 지도 보기</button>
-  </header>
+  </header>}
   {mapOpen&&<dialog ref={mapDialog} className="decision-map-dialog" aria-labelledby="decision-map-title"
    onCancel={event=>{event.preventDefault();closeMap()}} onClick={event=>{if(event.target===event.currentTarget)closeMap()}}>
    <header className="decision-dialog-header"><div><h2 id="decision-map-title">의사결정 지도</h2>
@@ -134,6 +155,28 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
   {error ? <div className="analysis-error" role="alert">{error} <button className="text-button" onClick={() => reload(value => value + 1)}>다시 불러오기</button></div>
    : !memory ? <p className="empty" role="status">프로젝트 메모리를 불러오고 있어요…</p>
    : !latest ? <div className="empty"><h3>아직 완료된 분석이 없어요</h3><p>새 작업을 시작하거나, 목록에서 종료된 세션을 열고 분석해 보세요.</p></div>
+   : activeView ? <div className="memory-detail">
+    <nav className="memory-crumb" aria-label="현재 위치">
+     <button type="button" ref={backRef} onClick={()=>setView(null)}>프로젝트 메모리</button>
+     <FiChevronRight aria-hidden="true"/><span aria-current="page">{details[activeView].title}</span>
+    </nav>
+    <h3>{details[activeView].title}</h3>
+    <p className="memory-detail-sub">{details[activeView].sub}</p>
+    {activeView==='decisions'&&<ul className="memory-rows">{earlier.map(item=><li key={item.source.objectId}>
+     <time dateTime={item.startedAt}>{date(item.startedAt)}</time>
+     <span>{item.text}</span>
+     <Evidence item={item} onSource={onSource} end/>
+    </li>)}</ul>}
+    {activeView==='flow'&&<ol className="memory-flow">{history.map(entry=><li key={entry.sessionId}>
+     <b><time dateTime={entry.startedAt}>{date(entry.startedAt)}</time> · {entry.judgment.type==='hypothesis'?'고려한 방향':'내 결정'}</b>
+     <p>{entry.judgment.text}</p>
+     {entry.judgment.quote&&<figure className="memory-quote"><figcaption>당시 판단의 근거</figcaption><blockquote>{entry.judgment.quote}</blockquote></figure>}
+    </li>)}</ol>}
+    {activeView==='related'&&<ul className="memory-related-list">{related.map(({item, startedAt, matches})=><li key={item.source.objectId}>
+     <p>{item.text}</p>
+     <Meta><time dateTime={startedAt}>{date(startedAt)}</time><span aria-hidden="true">·</span><span>공통 주제: {matches.join(', ')}</span><span aria-hidden="true">·</span><Evidence item={item} onSource={onSource}/></Meta>
+    </li>)}</ul>}
+   </div>
    : <>
     <section className="memory-next" aria-label="이어서 할 일">
      <div>
@@ -142,12 +185,6 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
        <p className="memory-lead">{item.text}</p>
        <Meta><span>{date(item.startedAt)} 결정</span><span aria-hidden="true">·</span><Evidence item={item} onSource={onSource}/></Meta>
       </div>) : <p>완료된 작업에서 확인된 결정이 없어요.</p>}
-      {trail.length>1&&<ol className="memory-trail" aria-label="여기까지 온 과정">{trail.map((entry,index)=>{
-       const last=index===trail.length-1;
-       return <li key={entry.sessionId}>
-        <span className={'trail-step'+(last?' now':' old')}><time dateTime={entry.startedAt}>{shortDate(entry.startedAt)}</time><span>{entry.judgment.text}</span></span>
-        {!last&&<FiArrowRight className="trail-arrow" aria-hidden="true"/>}
-       </li>;})}</ol>}
      </div>
      <hr/>
      <div>
@@ -155,14 +192,6 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
       {questionResolved?<p>이 질문은 의사결정 지도에서 해결됨으로 표시됐어요.</p>:latest.question ? <>
        <p className="memory-question-text">{latest.question.text}</p>
        <Meta><Evidence item={latest.question} onSource={onSource}/></Meta>
-       {related.length>0&&<>
-        <button type="button" className="memory-fold" aria-expanded={relatedOpen} aria-controls="memory-related" onClick={()=>setRelatedOpen(value=>!value)}>
-         관련된 지난 기록 {related.length}건 <FiChevronDown aria-hidden="true"/></button>
-        {relatedOpen&&<ul className="memory-related-list" id="memory-related">{related.map(({item, startedAt, matches})=><li key={item.source.objectId}>
-         <p>{item.text}</p>
-         <Meta><time dateTime={startedAt}>{date(startedAt)}</time><span aria-hidden="true">·</span><span>공통 주제: {matches.join(', ')}</span><span aria-hidden="true">·</span><Evidence item={item} onSource={onSource}/></Meta>
-        </li>)}</ul>}
-       </>}
       </> : <p>{latest.summaryStatus === 'complete' ? '이 작업에서 확인된 남은 질문이 없어요.'
        : latest.summaryStatus === 'failed' ? '회고를 만들지 못했어요. 세션에서 회고를 다시 시도해 보세요.'
        : ['queued', 'processing'].includes(latest.summaryStatus) ? '회고를 정리하고 있어요. 세션에서 진행 상황을 확인하세요.'
@@ -174,25 +203,12 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
       {startBlocked && <p className="activity-muted">{startBlocked}</p>}
      </div>}
     </section>
-    {map?.available&&new Set(map.groups.flatMap(group=>group.nodes.map(node=>node.source.sessionId))).size>1&&
-     <ProjectDecisionSuggestions projectId={projectId} onSource={onSource} onApproved={refreshMap}/>}
-    {earlier.length>0&&<section className="memory-earlier" aria-labelledby="memory-earlier-title">
-     <h3 id="memory-earlier-title">이전 결정</h3>
-     <ul>{earlier.map(item=><li key={item.source.objectId}>
-      <time dateTime={item.startedAt}>{date(item.startedAt)}</time>
-      <span>{item.text}</span>
-      <Evidence item={item} onSource={onSource} end/>
-     </li>)}</ul>
-    </section>}
-    {history.length > 1 && <details className="memory-history">
-     <summary><FiClock aria-hidden="true"/> 판단의 흐름 <FiChevronDown className="history-chevron" aria-hidden="true"/></summary>
-     <ol>{history.map(entry => <li key={entry.sessionId}>
-      <time dateTime={entry.startedAt}>{date(entry.startedAt)}</time>
-      <h4>{entry.judgment.type === 'hypothesis' ? '고려한 방향' : '내 결정'}</h4>
-      <p>{entry.judgment.text}</p>
-      {entry.judgment.quote&&<figure className="memory-quote"><figcaption>당시 판단의 근거</figcaption><blockquote>{entry.judgment.quote}</blockquote></figure>}
-     </li>)}</ol>
-    </details>}
+    {cards.length>0&&<div className="memory-cards">{cards.map(({key,title,Icon,label,text,meta})=>
+     <button key={key} type="button" className="memory-summary-card" ref={node=>{cardRefs.current[key]=node}} onClick={()=>openView(key)}>
+      <span className="summary-card-top"><span className="summary-card-icon" aria-hidden="true"><Icon size={16}/></span><b>{title}</b><FiChevronRight className="summary-card-go" aria-hidden="true"/></span>
+      <span className="summary-card-text">{label&&<small>{label}</small>}{text}</span>
+      <span className="summary-card-meta">{meta}</span>
+     </button>)}</div>}
    </>}
  </section>;
 }
