@@ -62,9 +62,9 @@ function EpisodeCard({episode,index,onSource,targetId,renderRelations}){
   })}
  </div></details>;
 }
-export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSummary,onResume,onActivity,sourceTarget}){
+export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSummary,onResume,onActivity,sourceTarget,section='flow',onShowEpisodes,jumpId,onJumpDone}){
  const [source,setSource]=useState(null);
- const [view,setView]=useState(null),[jump,setJump]=useState(null);
+ const [view,setView]=useState(null);
  const cardRefs=useRef({}),backRef=useRef(null),lastView=useRef(null);
  const [editor,setEditor]=useState(null),[deleting,setDeleting]=useState(null),[relationError,setRelationError]=useState(''),[relationNotice,setRelationNotice]=useState('');
  const relations=useRunRelations(run);
@@ -114,16 +114,14 @@ export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSu
   overview:{title:'한눈에 돌아보기',sub:'이번 작업에서 생각이 어떻게 흘렀는지 요약해요.'},
   topics:{title:'살펴본 주제',sub:'이번 작업에서 다룬 주제예요.'},
   next:{title:'이어서 해볼 일',sub:'이번 기록을 바탕으로 제안한 다음 작업이에요.',badge:'AI 제안'},
-  episodes:{title:'주제별 생각의 흐름',sub:'주제를 펼쳐 질문과 결정, 근거를 확인하세요. 총 '+episodeCount+'개 주제예요.'}
  };
- const activeView=view&&details[view]&&(view==='episodes'||entryCount(view==='next'?'suggestions':view)>0)?view:null;
+ const activeView=view&&details[view]&&entryCount(view==='next'?'suggestions':view)>0?view:null;
  const openView=name=>{lastView.current=name;setView(name)};
  useEffect(()=>{
   if(activeView)backRef.current?.focus();
   else if(lastView.current)cardRefs.current[lastView.current]?.focus();
  },[activeView]);
- function showObject(id){lastView.current=null;setView('episodes');setJump(id)}
- useEffect(()=>{if(activeView==='episodes'&&jump){jumpToObject(jump);setJump(null)}},[activeView,jump]);
+ useEffect(()=>{if(section==='episodes'&&jumpId){jumpToObject(jumpId);onJumpDone?.()}},[section,jumpId]);
  const openedTarget=useRef(null);
  useEffect(()=>{
   if(!sourceTarget||openedTarget.current===sourceTarget)return;
@@ -131,7 +129,6 @@ export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSu
   const ref=sourceTarget.ref?{...sourceTarget.ref,id:'project-'+sourceTarget.ref.event_id}:item?.object_evidence_links.find(ref=>ref.id===sourceTarget.evidenceId);
   if(!ref)return;
   openedTarget.current=sourceTarget;
-  setView('episodes');
   const trigger=document.getElementById('reasoning-'+sourceTarget.objectId)?.querySelector('.analysis-evidence button');
   setSource({ref,trigger});
  },[run,sourceTarget]);
@@ -141,17 +138,9 @@ export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSu
    {onResume&&<button type="button" className="text-button" disabled={busy} onClick={onResume}>이어서 분석</button>}
    <p>상단의 다시 분석으로 새 분석을 요청할 수 있어요.</p>
   </div>}
-  {run.status==='complete'&&(activeView?<div className="memory-detail">
-   <nav className="memory-crumb" aria-label="현재 위치">
-    <button type="button" ref={backRef} onClick={()=>setView(null)}>작업 회고</button>
-    <FiChevronRight aria-hidden="true"/><span aria-current="page">{details[activeView].title}</span>
-   </nav>
-   <h3>{details[activeView].title}{details[activeView].badge&&<span className="summary-card-badge">{details[activeView].badge}</span>}</h3>
-   <p className="memory-detail-sub">{details[activeView].sub}</p>
-   {activeView==='overview'&&<SummaryEntries items={result.overview} empty="원문으로 뒷받침되는 사고 요소가 없어 회고를 작성하지 않았어요."/>}
-   {activeView==='topics'&&<SummaryEntries items={result.topics} empty="추출된 주제가 없어요."/>}
-   {activeView==='next'&&<SummaryEntries items={result.suggestions} numbered empty="추가로 제안할 작업이 없어요."/>}
-   {activeView==='episodes'&&<>
+  {run.status==='complete'&&(section==='episodes'?<div className="memory-detail episodes-page">
+   <h3>주제별 생각의 흐름</h3>
+   <p className="memory-detail-sub">주제를 펼쳐 질문과 결정, 근거를 확인하세요. 총 {episodeCount}개 주제예요.</p>
     <SessionTrail runId={run.id} verification={relations.verificationJob} onSource={openSource}/>
     {relations.available===false&&items.length>1&&<p className="analysis-note">관계를 추가하려면 관계 기능 DB 설정이 필요해요.</p>}
     <RelationJobStatus relations={relations} synthetic={run.model==='synthetic-demo'}/>
@@ -162,7 +151,16 @@ export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSu
     {editor&&<RelationEditor key={editor.item.id} runId={run.id} from={editor.item} items={items} onCancel={closeEditor}
      onSave={relation=>{relations.add(relation);closeEditor();setRelationNotice('관계를 저장했어요.');}}/>}
     {run.episodes.map((episode,index)=><EpisodeCard key={episode.id} episode={episode} index={index} targetId={sourceTarget?.objectId} onSource={openSource} renderRelations={renderRelations}/>)}
-   </>}
+  </div>:activeView?<div className="memory-detail">
+   <nav className="memory-crumb" aria-label="현재 위치">
+    <button type="button" ref={backRef} onClick={()=>setView(null)}>작업 회고</button>
+    <FiChevronRight aria-hidden="true"/><span aria-current="page">{details[activeView].title}</span>
+   </nav>
+   <h3>{details[activeView].title}{details[activeView].badge&&<span className="summary-card-badge">{details[activeView].badge}</span>}</h3>
+   <p className="memory-detail-sub">{details[activeView].sub}</p>
+   {activeView==='overview'&&<SummaryEntries items={result.overview} empty="원문으로 뒷받침되는 사고 요소가 없어 회고를 작성하지 않았어요."/>}
+   {activeView==='topics'&&<SummaryEntries items={result.topics} empty="추출된 주제가 없어요."/>}
+   {activeView==='next'&&<SummaryEntries items={result.suggestions} numbered empty="추가로 제안할 작업이 없어요."/>}
   </div>:<>
    {run.omitted_objects>0&&<p className="analysis-note" role="status">
     근거를 확인하지 못한 후보 {run.omitted_objects}개가 결과에서 제외됐어요. 저장된 원문은 활동 기록에서 볼 수 있어요.
@@ -178,13 +176,13 @@ export default function AnalysisPanel({run,summaryAvailable,configured,busy,onSu
       {index>0&&<hr/>}
       <p className="memory-kicker">{label}</p>
       {entry?<><p className={index?'memory-question-text':'memory-lead'}>{entry.text}</p>
-       {entry.object_ids?.[0]&&<div className="memory-meta"><button type="button" className="evidence-link" onClick={()=>showObject(entry.object_ids[0])}>근거 <FiChevronRight aria-hidden="true"/></button></div>}</>
+       {entry.object_ids?.[0]&&<div className="memory-meta"><button type="button" className="evidence-link" onClick={()=>onShowEpisodes?.(entry.object_ids[0])}>근거 <FiChevronRight aria-hidden="true"/></button></div>}</>
        :<p className="summary-empty">{empty}</p>}
      </div>;
     })}
    </section>}
    <div className="memory-cards session-cards">{cards.map(({key,title,Icon,badge,text,meta})=>
-    <button key={key} type="button" className="memory-summary-card" ref={node=>{cardRefs.current[key]=node}} onClick={()=>openView(key)}>
+    <button key={key} type="button" className="memory-summary-card" ref={node=>{cardRefs.current[key]=node}} onClick={()=>key==='episodes'?onShowEpisodes?.():openView(key)}>
      <span className="summary-card-top"><span className="summary-card-icon" aria-hidden="true"><Icon size={16}/></span><b>{title}</b>{badge&&<span className="summary-card-badge">{badge}</span>}<FiChevronRight className="summary-card-go" aria-hidden="true"/></span>
      <span className="summary-card-text">{text}</span>
      <span className="summary-card-meta">{meta}</span>

@@ -32,9 +32,9 @@ test('completed analysis opens flow, evidence highlights exact quotes and naviga
  const env=await setup(async url=>json(url.includes('/source/')?sourceEvent:response([run])));
  try{
   await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent]}));
-  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'생각의 흐름');
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'요약');
   assert.match(document.body.textContent,/수집 범위 검토/);
-  await click(byText('button','주제별 생각의 흐름'));
+  await click(byText('.memory-summary-card','주제별 생각의 흐름'));
   assert.match(document.body.textContent,/원본 기록부터 저장하기/);
   const trigger=byText('button','저장된 원문 확인');
   await click(trigger);
@@ -76,8 +76,10 @@ test('tabs support keyboard navigation',async()=>{
  const env=await setup(async()=>json(response([run])));
  try{
   await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent]}));
-  const flow=byText('[role=tab]','생각의 흐름');
+  const flow=byText('[role=tab]','요약');
   await act(()=>{flow.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))});
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'주제별 생각의 흐름');
+  await act(()=>{document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))});
   assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'활동 기록');
   assert.equal(document.activeElement.textContent,'활동 기록');
  }finally{await env.close()}
@@ -88,9 +90,9 @@ test('summary failure leaves extracted objects readable and retry sends only a s
  try{
   await env.render(React.createElement(SessionDetail,{session,events:[]}));
   assert.match(document.body.textContent,/요약을 만들지 못했어요/);
-  await click(byText('button','주제별 생각의 흐름'));
+  await click(byText('.memory-summary-card','주제별 생각의 흐름'));
   assert.match(document.body.textContent,/원본 기록부터 저장하기/);
-  await click(byText('.memory-crumb button','작업 회고'));
+  await click(byText('[role=tab]','요약'));
   await click(byText('button','요약만 다시 시도'));
   assert.deepEqual(posts,['/api/analysis/run1/summary']);
  }finally{await env.close()}
@@ -140,9 +142,9 @@ test('activity search and scroll position survive tab switches and summary cards
   await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent]}));
   await click(byText('[role=tab]','활동 기록'));
   await input(document.querySelector('input'),'기록부터');document.documentElement.scrollTop=220;
-  await click(byText('[role=tab]','생각의 흐름'));
+  await click(byText('[role=tab]','요약'));
   assert.equal(document.querySelector('#session-panel-activity').hidden,true);
-  assert.ok(byText('button','주제별 생각의 흐름'));
+  assert.ok(byText('.memory-summary-card','주제별 생각의 흐름'));
   await click(byText('[role=tab]','활동 기록'));
   assert.equal(document.querySelector('input').value,'기록부터');assert.equal(document.documentElement.scrollTop,220);
  }finally{await env.close()}
@@ -192,7 +194,7 @@ test('automatic analysis opens its real queued status immediately after saving',
  const env=await setup(async()=>json(response([queued])));
  try{
   await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent],justSaved:true}));
-  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'생각의 흐름');
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'요약');
   assert.match(document.querySelector('.session-saved-note').textContent,/자동 분석 · 분석 대기 중/);
   assert.equal(byText('button','분석 대기 중').disabled,true);
   await click(byText('[role=tab]','활동 기록'));
@@ -217,6 +219,10 @@ test('completed summary shows the conclusion first and opens each card in place'
   assert.equal(document.querySelector('.memory-detail'),null);
   assert.equal(document.activeElement.textContent.includes('이어서 해볼 일'),true);
   await click(byText('.memory-next .evidence-link','근거'));
-  assert.match(document.querySelector('.memory-detail').textContent,/원본 기록부터 저장하기/);
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'주제별 생각의 흐름');
+  assert.match(document.querySelector('.episodes-page').textContent,/원본 기록부터 저장하기/);
+  assert.equal(document.activeElement.id,'reasoning-obj1');
+  await click(byText('[role=tab]','요약'));
+  assert.ok(document.querySelector('.memory-next'));
  }finally{await env.close()}
 });

@@ -160,8 +160,6 @@ h1{word-break:keep-all;letter-spacing:-.025em}
 .session-item p{font-size:11px;line-height:1.7}
 .session-item button{padding:0}
 .session-detail{min-height:100%;position:relative}
-/* The sticky header paints over the panel's own top border; redraw the border above it. */
-.session-detail:after{content:"";position:absolute;inset:-1px;border:1px solid var(--line);border-radius:inherit;pointer-events:none;z-index:3}
 .session-placeholder{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:15px;min-height:380px;color:var(--muted)}
 .session-placeholder h2{color:var(--ink)}
 .session-placeholder p{max-width:360px;font-size:14px;line-height:1.8}
@@ -309,12 +307,11 @@ button:disabled{cursor:not-allowed}
 }
 
 /* Keep session context visible while reading long evidence and activity records. */
-.session-sticky{position:sticky;top:-20px;z-index:2;background:#fff;padding-top:20px;margin-top:-20px}
 .session-navigation{display:flex;align-items:end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-top:13px;background:#fff}
 .session-navigation .session-tabs{border-bottom:0;margin-top:0;flex-shrink:0}
 .session-tab-content[hidden]{display:none}
 .session-recap{scroll-margin-top:160px}
-@media(max-width:620px){.session-sticky{top:0;padding-top:10px;margin-top:-10px}.session-navigation{gap:8px}.session-navigation .session-tabs{gap:16px}.recap-return{font-size:10px}}
+@media(max-width:620px){.session-navigation{gap:8px}.session-navigation .session-tabs{gap:16px}.recap-return{font-size:10px}}
 
 .project-memory { padding: clamp(20px, 3vw, 36px); }
 .memory-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
