@@ -10,6 +10,7 @@ test('database snapshots closed input and atomically rejects invalid analysis re
   await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
   await db.exec(fs.readFileSync('db/schema.sql','utf8').replace('create extension if not exists pgcrypto;',''));
   await db.exec(fs.readFileSync('db/analysis.sql','utf8'));
+  for(const i of [0,1])await db.exec(fs.readFileSync('db/analysis-orchestration.sql','utf8'));
   const project=(await db.query("insert into projects(title) values('Test') returning id")).rows[0].id;
   const device='20000000-0000-4000-8000-000000000001',worker='30000000-0000-4000-8000-000000000001';
   const session=(await db.query('insert into sessions(project_id,device_id) values($1,$2) returning id',[project,device])).rows[0].id;
@@ -47,6 +48,16 @@ test('database snapshots closed input and atomically rejects invalid analysis re
   const saved=(await db.query("select result from analysis_steps where run_id=$1 and stage='segmentation'",[next])).rows[0].result;
   assert.equal(saved.segmentation_policy.version,'purpose-v2');
   assert.equal((await db.query('select * from prm_claim_analysis_run($1)',[worker])).rows[0].id,next);
+  const differentWorker='30000000-0000-4000-8000-000000000002';
+  await assert.rejects(db.query("select prm_save_analysis_step($1,$2,'segmentation',0,'{}','{}')",[next,differentWorker]),/실행 권한/);
+  assert.equal((await db.query('select prm_fail_analysis_run($1,$2,$3) as failed',[next,differentWorker,'다른 워커'])).rows[0].failed,false);
+  assert.equal((await db.query('select prm_fail_analysis_run($1,$2,$3) as failed',[next,worker,'테스트 중단'])).rows[0].failed,true);
+  for(const i of [0,1]){
+   assert.equal((await db.query('select prm_resume_analysis_run($1,$2) as id',[session,next])).rows[0].id,next);
+  }
+  await assert.rejects(db.query('select prm_resume_analysis_run($1,$2)',[session,run]),/가장 최근/);
+  assert.equal((await db.query('select * from prm_claim_analysis_run($1)',[worker])).rows[0].id,next);
+  assert.deepEqual((await db.query("select result from analysis_steps where run_id=$1 and stage='segmentation'",[next])).rows[0].result,saved);
   const nextResult={pipeline_version:'extraction-v1',episodes:saved.episodes.map(episode=>({...episode,objects:[]}))};
   for(const ids of [nextResult.episodes[0].event_ids.slice(1),[...nextResult.episodes[0].event_ids].reverse(),[...nextResult.episodes[0].event_ids,nextResult.episodes[0].event_ids[0]]]){
    const invalid={...nextResult,episodes:[{...nextResult.episodes[0],event_ids:ids}]};

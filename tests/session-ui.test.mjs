@@ -150,3 +150,47 @@ test('summary processing tells the user which verification stage is running',asy
   assert.match(document.body.textContent,/각 문장과 원문 근거를 대조하고 있어요/);
  }finally{await env.close()}
 });
+
+test('project memory link opens the pinned analysis and highlights the referenced quote',async()=>{
+ const target={runId:run.id,objectId:'obj1',evidenceId:ref.id};
+ const requests=[];
+ const laterFailed={...run,id:'run2',status:'failed',episodes:[]};
+ const env=await setup(async url=>{
+  requests.push(url);
+  return json(url.includes('/source/')?sourceEvent:response([laterFailed,run]));
+ });
+ try{
+  await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent],sourceTarget:target}));
+  assert.ok(requests.includes('/api/sessions/s1/analysis?run=run1'));
+  assert.ok(requests.includes('/api/analysis/run1/source/event1'));
+  assert.equal(document.querySelector('dialog')?.open,true);
+  assert.equal(document.querySelector('dialog mark').textContent,ref.quote);
+  await click(document.querySelector('[aria-label="원문 닫기"]'));
+  assert.equal(document.querySelector('dialog'),null);
+ }finally{await env.close()}
+});
+
+test('continued session shows its stored question when the source was deleted',async()=>{
+ const env=await setup(async()=>json(response([])));
+ try{
+  await env.render(React.createElement(SessionDetail,{
+   session:{...session,continuation:{text:'혼잡도 예상치가 얼마나 맞는가?',source:{sessionId:'removed'}}},
+   events:[],previousAvailable:false
+  }));
+  assert.match(document.querySelector('.session-continuation').textContent,/혼잡도 예상치가 얼마나 맞는가/);
+  assert.match(document.querySelector('.session-continuation').textContent,/이전 기록을 열 수 없어요/);
+ }finally{await env.close()}
+});
+
+test('automatic analysis opens its real queued status immediately after saving',async()=>{
+ const queued={...run,status:'queued',start_mode:'automatic',episodes:[]};
+ const env=await setup(async()=>json(response([queued])));
+ try{
+  await env.render(React.createElement(SessionDetail,{session,events:[sourceEvent],justSaved:true}));
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'생각의 흐름');
+  assert.match(document.querySelector('.session-saved-note').textContent,/자동 분석 · 분석 대기 중/);
+  assert.equal(byText('button','분석 대기 중').disabled,true);
+  await click(byText('[role=tab]','활동 기록'));
+  assert.equal(document.querySelector('[role=tab][aria-selected=true]').textContent,'활동 기록');
+ }finally{await env.close()}
+});

@@ -47,6 +47,36 @@ test('runs segmentation and extraction with verifiable evidence and resumes save
  assert.deepEqual(replay,result);
  assert.notEqual(inputHash(events),inputHash(events.slice(1)));
 });
+test('bounds Episode concurrency, saves siblings after a failure and rejoins in original order on resume',async()=>{
+ const episodes=events.map((event,index)=>({title:'주제 '+index,goal:'검증',boundary_reason:'테스트 경계',event_ids:[event.id]}));
+ const checkpoint={result:{episodes}};
+ const saved=[];
+ let active=0,peak=0;
+ let releaseFirst;
+ const firstGate=new Promise(resolve=>{releaseFirst=resolve});
+ await assert.rejects(analyzeEvents(events,{checkpoint,maxConcurrency:2,
+  call:async options=>{
+   const index=events.indexOf(options.events[0]);
+   peak=Math.max(peak,++active);
+   try{
+    if(index===0)await firstGate;
+    if(index===2)throw Error('Episode provider failure');
+    return {result:{objects:[]}};
+   }finally{active--}
+  },
+  onCheckpoint:async step=>{saved.push(step);if(step.sequence===1)releaseFirst()}
+ }),/Episode provider failure/);
+ assert.equal(peak,2);
+ assert.deepEqual(saved.map(step=>step.sequence).sort(),[0,1,3,4]);
+ assert.ok(saved.findIndex(step=>step.sequence===1)<saved.findIndex(step=>step.sequence===0));
+ const resumed=await analyzeEvents(events,{checkpoint,extractionCheckpoints:saved,maxConcurrency:2,
+  call:async options=>{
+   assert.deepEqual(options.events,[events[2]]);
+   return {result:{objects:[]}};
+  }
+ });
+ assert.deepEqual(resumed.episodes.map(episode=>episode.event_ids),episodes.map(episode=>episode.event_ids));
+});
 test('uses strict structured outputs, excludes external tools, and rejects incomplete or refused responses',async()=>{
  let payload;
  const fetchImpl=async(url,options)=>{payload=JSON.parse(options.body);return {ok:true,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(segment)}]}]})}};
