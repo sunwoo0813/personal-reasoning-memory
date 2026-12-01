@@ -1,9 +1,9 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 import ProjectDecisionMap from './project-decision-map';
 import ProjectDecisionSuggestions from './project-decision-suggestions';
-import {FiArrowRight, FiBookOpen, FiCheckCircle, FiChevronRight, FiClock, FiLink, FiShare2, FiX} from 'react-icons/fi';
+import {FiArrowRight, FiBookOpen, FiCheckCircle, FiChevronDown, FiChevronRight, FiClock, FiLink, FiShare2, FiX} from 'react-icons/fi';
 
 const date = value => new Date(value).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'});
 
@@ -39,6 +39,36 @@ function Evidence({item, onSource, end = false}) {
 }
 
 function Meta({children}) { return <div className="memory-meta">{children}</div>; }
+
+function FlowJudgment({entry, onSource, featured = false}) {
+ const [open, setOpen] = useState(false);
+ const evidenceId = useId();
+ const {judgment, startedAt} = entry;
+ const quote = judgment.quote || judgment.source?.ref?.quote;
+ const kind = judgment.type === 'hypothesis' ? '고려한 방향' : '내 결정';
+ const metadata = <p className="memory-flow-meta"><time dateTime={startedAt}>{date(startedAt)}</time> · {kind}</p>;
+
+ return <>
+  {featured && <p className="memory-flow-kicker">최근 판단</p>}
+  <div className="memory-flow-row">
+   <div className="memory-flow-copy">
+    {!featured && metadata}
+    <h4 className="memory-flow-title">{judgment.text}</h4>
+    {featured && metadata}
+   </div>
+   {quote ? <button type="button" className="memory-flow-toggle" aria-expanded={open} aria-controls={evidenceId}
+    onClick={() => setOpen(value => !value)}>{open ? '근거 접기' : '근거 보기'} <FiChevronDown aria-hidden="true"/></button>
+    : judgment.source?.sessionId && <button type="button" className="memory-flow-toggle"
+     onClick={() => onSource(judgment.source)}>세션 보기 <FiArrowRight aria-hidden="true"/></button>}
+  </div>
+  {quote && <div id={evidenceId} className="memory-flow-evidence" hidden={!open}>
+   <blockquote>{quote}</blockquote>
+   {judgment.source?.sessionId && <button type="button" className="evidence-open" onClick={() => onSource(judgment.source)}>
+    세션에서 원문 보기 <FiArrowRight aria-hidden="true"/>
+   </button>}
+  </div>}
+ </>;
+}
 
 export default function ProjectMemory({projectId, objective, onSource, onStart, busy, startBlocked}) {
  const [memory, setMemory] = useState(null);
@@ -117,18 +147,19 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
   else if(lastView.current)cardRefs.current[lastView.current]?.focus();
  },[activeView]);
  const openView=name=>{lastView.current=name;setView(name)};
- const previous=history.length>1?history[history.length-2].judgment:null;
+ const recentJudgment=history.at(-1);
+ const previous=history.at(-2)?.judgment;
  const cards=[
   available.decisions&&{key:'decisions',title:'이전 결정',Icon:FiCheckCircle,text:earlier[0].text,
    meta:'결정 '+earlier.length+'개 · 마지막 '+shortDate(earlier[0].startedAt)},
   available.flow&&{key:'flow',title:'판단의 흐름',Icon:FiClock,label:previous.type==='hypothesis'?'고려했던 방향':'이전 판단',text:previous.text,
-   meta:history.length+'단계 · '+shortDate(history[0].startedAt)+' → '+shortDate(history[history.length-1].startedAt)},
+   meta:history.length+'단계 · '+shortDate(history[0].startedAt)+' → '+shortDate(recentJudgment.startedAt)},
   available.related&&{key:'related',title:'관련된 지난 기록',Icon:FiLink,text:related[0].item.text,
    meta:related.length+'건'+(related[0].matches?.[0]?' · 공통 주제 '+related[0].matches[0]:'')}
  ].filter(Boolean);
  const details={
   decisions:{title:'이전 결정',sub:'지금 방향에 나온 결정은 빼고 보여줘요.'},
-  flow:{title:'판단의 흐름',sub:'생각이 어떻게 바뀌어 왔는지 시간순으로 보여줘요.'},
+  flow:{title:'판단의 흐름'},
   related:{title:'관련된 지난 기록',sub:'다음 질문과 겹치는 주제의 지난 기록이에요.'}
  };
  return <section className="panel project-memory" aria-label="프로젝트 메모리">
@@ -155,23 +186,28 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
   {error ? <div className="analysis-error" role="alert">{error} <button className="text-button" onClick={() => reload(value => value + 1)}>다시 불러오기</button></div>
    : !memory ? <p className="empty" role="status">프로젝트 메모리를 불러오고 있어요…</p>
    : !latest ? <div className="empty"><h3>아직 완료된 분석이 없어요</h3><p>새 작업을 시작하거나, 목록에서 종료된 세션을 열고 분석해 보세요.</p></div>
-   : activeView ? <div className="memory-detail">
+   : activeView ? <div className={activeView==='flow' ? 'memory-detail memory-flow-detail' : 'memory-detail'}>
     <nav className="memory-crumb" aria-label="현재 위치">
      <button type="button" ref={backRef} onClick={()=>setView(null)}>프로젝트 메모리</button>
      <FiChevronRight aria-hidden="true"/><span aria-current="page">{details[activeView].title}</span>
     </nav>
     <h3>{details[activeView].title}</h3>
-    <p className="memory-detail-sub">{details[activeView].sub}</p>
+    {details[activeView].sub&&<p className="memory-detail-sub">{details[activeView].sub}</p>}
     {activeView==='decisions'&&<ul className="memory-rows">{earlier.map(item=><li key={item.source.objectId}>
      <time dateTime={item.startedAt}>{date(item.startedAt)}</time>
      <span>{item.text}</span>
      <Evidence item={item} onSource={onSource} end/>
     </li>)}</ul>}
-    {activeView==='flow'&&<ol className="memory-flow">{history.map(entry=><li key={entry.sessionId}>
-     <b><time dateTime={entry.startedAt}>{date(entry.startedAt)}</time> · {entry.judgment.type==='hypothesis'?'고려한 방향':'내 결정'}</b>
-     <p>{entry.judgment.text}</p>
-     {entry.judgment.quote&&<figure className="memory-quote"><figcaption>당시 판단의 근거</figcaption><blockquote>{entry.judgment.quote}</blockquote></figure>}
-    </li>)}</ol>}
+    {activeView==='flow'&&<>
+     <div className="memory-flow-featured">
+      <FlowJudgment key={recentJudgment.sessionId} entry={recentJudgment} onSource={onSource} featured/>
+     </div>
+     <ol className="memory-flow" role="list" aria-label="이전 판단">
+      {history.slice(0,-1).map(entry=><li key={entry.sessionId}>
+       <FlowJudgment entry={entry} onSource={onSource}/>
+      </li>)}
+     </ol>
+    </>}
     {activeView==='related'&&<ul className="memory-related-list">{related.map(({item, startedAt, matches})=><li key={item.source.objectId}>
      <p>{item.text}</p>
      <Meta><time dateTime={startedAt}>{date(startedAt)}</time><span aria-hidden="true">·</span><span>공통 주제: {matches.join(', ')}</span><span aria-hidden="true">·</span><Evidence item={item} onSource={onSource}/></Meta>

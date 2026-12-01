@@ -7,7 +7,7 @@
  "background":{"service_worker":"worker.js"},
  "action":{"default_popup":"popup.html"},
  "content_scripts":[
-  {"matches":["http://localhost:3000/*","http://127.0.0.1:3000/*","http://localhost:3001/*","http://127.0.0.1:3001/*"],"js":["bridge.js"]},
+  {"matches":["http://localhost:3000/*","http://127.0.0.1:3000/*","http://localhost:3001/*","http://127.0.0.1:3001/*","https://personal-reasoning-memory.vercel.app/*"],"js":["bridge.js"]},
   {"matches":["https://*/*"],"js":["capture.js"],"run_at":"document_idle"}
  ]
 }

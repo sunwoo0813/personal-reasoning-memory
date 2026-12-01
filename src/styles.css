@@ -112,13 +112,13 @@ h1{word-break:keep-all;letter-spacing:-.025em}
 .continue p{color:var(--muted);font-size:13px;margin-bottom:14px}
 .summary{gap:20px}
 .stats{display:flex;gap:28px}
-.home-title{font-size:36px;font-weight:600;line-height:1.25}
+.home-title{font-size:48px;font-weight:800;line-height:1.25}
 .home-eyebrow{text-transform:none;letter-spacing:0}
-.home-title mark{background:#d6e7fb;color:inherit;border-radius:0;padding:0 6px;margin:0 2px}
+
 .source-chips{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .source-chips li{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;font-size:13px;color:#45454b}
 .source-chips svg{width:14px;height:14px;color:var(--blue)}
-.home-sub{font-size:14px;margin-top:12px}
+
 @media(max-width:900px){.welcome{grid-template-columns:1fr;gap:28px}}
 @media(max-width:620px){.home-title{font-size:28px}.welcome{padding:26px}.continue{padding:22px}.continue .button{width:100%}}
 
@@ -283,7 +283,6 @@ button:disabled{cursor:not-allowed}
 @media(max-width:620px){
  .project-main .detail-layout>div:first-child{display:block}
  .project-main .detail-layout>div:first-child>.panel{width:100%;margin-bottom:12px}
- .project-title h1{font-size:22px}
  .session-list{max-height:150px}
  .session-detail{padding:18px}
  .session-detail-header{align-items:start;gap:10px}
@@ -326,9 +325,6 @@ button:disabled{cursor:not-allowed}
 .session-breadcrumb ol{display:flex;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.session-breadcrumb li+li:before{content:"›";margin-right:6px;color:#b0b0b6}.session-breadcrumb button{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--blue);cursor:pointer}.session-breadcrumb button:hover{text-decoration:underline}
 .session-continuation { background: #edf5ff; border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }
 .session-continuation p { margin: 4px 0; }
-.memory-quote { margin: 10px 0 0; padding-left: 10px; border-left: 2px solid #dce7f8; }
-.memory-quote figcaption { font-size: 13px; font-weight: 600; }
-.memory-quote blockquote { margin: 4px 0 0; color: #56565b; line-height: 1.5; max-height: 5em; overflow: auto; overflow-wrap: anywhere; }
 .live-recent { margin-top: 14px; font-size: 13px; }
 .live-recent ul { padding: 0; margin: 6px 0 0; list-style: none; }
 .live-recent li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; }
@@ -500,10 +496,18 @@ polyline.flow-line.RETURNS { stroke-dasharray: 5 4; }
 }
 @media(prefers-reduced-motion:reduce){.project-main>.detail-layout{transition:none}}
 
-/* Project title: name with the objective as one muted line below (sidebar handles navigation). */
-.project-title{min-width:0;margin:0 0 16px}
-.project-title h1{font-size:26px;line-height:1.25}
-.project-title p{margin-top:4px;color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Project header card */
+.project-title{min-width:0;margin:0 0 16px;padding:18px 22px;border:1px solid var(--line);border-radius:18px;background:var(--white)}
+.project-title h1{margin:0;font-size:26px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.project-objective{display:flex;align-items:baseline;gap:12px;margin:8px 0 0;color:var(--muted);font-size:14px}
+.project-objective dt{flex:none;color:#56565b;font-weight:600}
+.project-objective dd{min-width:0;margin:0;overflow-wrap:anywhere}
+@media(max-width:620px){
+ .project-title{padding:16px}
+ .project-title h1{font-size:22px}
+ .project-objective{display:block}
+ .project-objective dd{margin-top:2px}
+}
 .panel-head-actions{display:flex;align-items:center;gap:8px;margin:-6px -8px -6px 0}
 
 .auto-analysis-setting { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e4e7ed; font-size: 13px; }
@@ -521,7 +525,7 @@ polyline.flow-line.RETURNS { stroke-dasharray: 5 4; }
 .memory-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 6px; font-size: 13px; color: #6e6e73; }
 .memory-next p.activity-muted { margin: 8px 0 0; }
 .memory-cta { display: grid; justify-items: start; }
-.memory-start { margin-top: 0; }
+.memory-start { justify-self: end; margin-top: 0; }
 /* Evidence link and preview */
 .evidence { position: relative; display: inline-flex; }
 .evidence-link { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: #6e6e73; font-size: 13px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
@@ -559,9 +563,35 @@ polyline.flow-line.RETURNS { stroke-dasharray: 5 4; }
 .memory-rows li:first-child { border-top: 0; }
 .memory-rows time { font-size: 13px; color: #8e8e93; font-variant-numeric: tabular-nums; }
 .memory-rows li > span:not(.evidence) { overflow-wrap: anywhere; }
-.memory-flow { display: grid; gap: 16px; margin: 6px 0 0; padding: 0 0 0 14px; list-style: none; border-left: 2px solid #e5e5e8; }
-.memory-flow b { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; color: #6e6e73; }
-.memory-flow p { margin: 0; overflow-wrap: anywhere; }
+.memory-flow-detail h3 { margin: 0 0 18px; font-size: clamp(24px, 4vw, 32px); line-height: 1.25; }
+.memory-flow-featured { padding: clamp(14px, 3vw, 22px); border: 1px solid #dce9f9; border-radius: 12px; background: #eef5fd; }
+.memory-flow-kicker { margin: 0 0 6px; color: var(--blue); font-size: 13px; font-weight: 650; }
+.memory-flow { position: relative; margin: 18px 0 0; padding: 0 0 0 24px; list-style: none; }
+.memory-flow > li { position: relative; padding: 14px 0; }
+.memory-flow > li + li { border-top: 1px solid var(--line); }
+.memory-flow > li::before { content: ""; position: absolute; top: 19px; bottom: -20px; left: -20px; width: 1px; background: #d6e1ef; }
+.memory-flow > li:last-child::before { display: none; }
+.memory-flow > li::after { content: ""; position: absolute; top: 19px; left: -24px; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+.memory-flow-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.memory-flow-copy { min-width: 0; }
+.memory-flow-meta { margin: 0 0 3px; color: var(--muted); font-size: 12px; }
+.memory-flow-title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.memory-flow-featured .memory-flow-title { font-size: clamp(18px, 3vw, 23px); font-weight: 650; line-height: 1.4; }
+.memory-flow-featured .memory-flow-meta { margin: 4px 0 0; }
+.memory-flow-toggle { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--blue); font-size: 13px; white-space: nowrap; }
+.memory-flow-toggle:hover, .memory-flow-evidence .evidence-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.memory-flow-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.memory-flow-evidence { margin-top: 10px; padding: 12px 14px; border-radius: 8px; background: #f5f5f7; }
+.memory-flow-featured .memory-flow-evidence { background: #fff; }
+.memory-flow-evidence blockquote { margin: 0; color: #56565b; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.memory-flow-evidence .evidence-open { margin-top: 8px; text-align: left; }
+@media (max-width: 560px) {
+ .memory-flow-row { flex-wrap: wrap; }
+ .memory-flow-copy { width: 100%; }
+ .memory-flow { padding-left: 20px; }
+ .memory-flow > li::before { left: -16px; }
+ .memory-flow > li::after { left: -20px; }
+}
 
 /* Session detail: status strip, two-column summary cards, detail lists */
 .analysis-content{--recap-secondary:#6e6e73;--recap-hairline:#e5e5e8;--recap-canvas:#f2f2f4;--recap-surface:#fff;--recap-ink:#1d1d1f;--recap-radius:16px}
@@ -577,6 +607,8 @@ polyline.flow-line.RETURNS { stroke-dasharray: 5 4; }
 .strip-question{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .session-strip .analysis-history{margin:0}
 .memory-cards.session-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.analysis-content .memory-next{background:#f0ebfa}
+.session-cards .memory-summary-card{background:#faf8fd}
 .summary-card-badge{flex:none;margin-left:6px;padding:1px 8px;border-radius:99px;background:#eef5fd;color:#0066cc;font-size:11px;font-weight:600}
 .memory-detail .summary-entries>li{font-size:15px;line-height:1.6}
 .analysis-content .memory-detail .episode-card{margin-top:10px}

@@ -164,7 +164,7 @@ test('captured answers are complete independently of completion observation, whi
  assert.equal(ctx.result[1].metadata.truncated,true);
 });
 
-for (const origin of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3001', 'http://127.0.0.1:3001']) {
+for (const origin of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3001', 'http://127.0.0.1:3001', 'https://personal-reasoning-memory.vercel.app']) {
 test(`records, retries and closes through ${origin}`, async () => {
   const listeners = {};
   const listener = name => ({ addListener(fn) { listeners[name] = fn; } });

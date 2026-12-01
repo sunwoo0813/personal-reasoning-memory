@@ -1,4 +1,4 @@
-import { database, requireLocal, checkDatabaseError as check } from '../../../lib/db';
+import { database, requireAppOrigin, checkDatabaseError as check } from '../../../lib/db';
 import { NextResponse } from 'next/server';
 import { normalizeEvent } from '../../../lib/events';
 import {loadDecisionMap,addDecisionChange,removeDecisionChange,addDecisionFlowLink,removeDecisionFlowLink,reviewedContinuation,assertLegacyQuestionOpen} from '../../../lib/project-decisions';
@@ -15,7 +15,7 @@ const analysisConfigured=()=>!!process.env.OPENAI_API_KEY?.trim();
 const result = data => NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } });
 async function handler(request, { params }) {
  try {
-  requireLocal(request);
+  requireAppOrigin(request);
   const { path } = await params, db = database(), method = request.method;
   const body = ['POST','DELETE'].includes(method) ? await request.json() : {};
   if(path[0]==='analysis'&&path[2]==='trail'){

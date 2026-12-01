@@ -1,4 +1,4 @@
-const allowedOrigins = new Set(['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3001', 'http://127.0.0.1:3001']);
+const allowedOrigins = new Set(['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:3001', 'http://127.0.0.1:3001', 'https://personal-reasoning-memory.vercel.app']);
 const allowedOrigin = location.origin;
 window.addEventListener('message', async event => {
  if (!allowedOrigins.has(allowedOrigin) || event.source !== window || event.origin !== allowedOrigin || event.data?.channel !== 'prm-web' || typeof event.data.id !== 'string') return;

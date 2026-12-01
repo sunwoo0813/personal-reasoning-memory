@@ -6,6 +6,7 @@ import React,{act} from 'react';
 const {default:SessionDetail}=await import('../src/session-detail.jsx');
 const {default:ActivityTimeline}=await import('../src/activity.jsx');
 const {SourceDrawer}=await import('../src/analysis.jsx');
+const {default:ProjectMemory}=await import('../src/project-memory.jsx');
 const session={id:'s1',started_at:'2026-11-19T00:00:00Z',recording_status:'closed',sync_status:'synced',event_count:2};
 const sourceEvent={id:'event1',event_type:'llm_exchange',started_at:session.started_at,source_ref:{url:'https://example.com'},event_contents:{content_jsonb:{question:'기록부터 저장한다. 기록부터 저장한다.',response:'자료를 비교해보세요.'}}};
 const ref={id:'ref1',event_id:'event1',field:'question',quote:'기록부터 저장한다.'};
@@ -27,6 +28,46 @@ async function setup(fetchImpl){
 const byText=(selector,text)=>[...document.querySelectorAll(selector)].find(node=>node.textContent.includes(text));
 const click=async node=>{assert.ok(node,'click target exists');await act(async()=>{node.click();await new Promise(resolve=>setTimeout(resolve,0))})};
 async function input(node,value){await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new window.Event('input',{bubbles:true}));node.dispatchEvent(new window.Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0))})}
+
+test('project judgment flow features the latest judgment and opens evidence inline', async () => {
+ const first = {sessionId: 's1', startedAt: '2026-11-12T00:00:00Z', judgment: {
+  text: '원본 피크 보존', type: 'hypothesis', quote: '고장 충격을 보존하자.',
+  source: {sessionId: 's1', runId: 'run1', objectId: 'obj1', evidenceId: 'ref1'}
+ }};
+ const middle = {sessionId: 's2', startedAt: '2026-11-14T00:00:00Z', judgment: {
+  text: '윈도우별 특징 비교', type: 'decision', source: {sessionId: 's2'}
+ }};
+ const latest = {sessionId: 's3', startedAt: '2026-11-19T00:00:00Z', judgment: {
+  text: '단독 CNN으로 진행', type: 'decision', quote: '단독 CNN부터 진행하자.', source: {sessionId: 's3'}
+ }};
+ const sources = [];
+ const env = await setup(async url => json(url.endsWith('/memory')
+  ? {latest, history: [first, middle, latest]} : {available: false}));
+ try {
+  await env.render(React.createElement(ProjectMemory, {projectId: 'project1', onSource: source => sources.push(source)}));
+  await click(byText('.memory-summary-card', '판단의 흐름'));
+  const featured = document.querySelector('.memory-flow-featured');
+  const rows = [...document.querySelectorAll('.memory-flow > li')];
+  assert.match(featured.textContent, /최근 판단.*단독 CNN으로 진행/);
+  assert.deepEqual(rows.map(row => row.querySelector('h4').textContent), ['원본 피크 보존', '윈도우별 특징 비교']);
+  assert.match(rows[0].textContent, /고려한 방향/);
+  const toggle = rows[0].querySelector('button');
+  const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+  assert.equal(panel.hidden, true);
+  await click(toggle);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.hidden, false);
+  assert.equal(featured.querySelector('.memory-flow-evidence').hidden, true);
+  await click(panel.querySelector('button'));
+  assert.deepEqual(sources, [first.judgment.source]);
+  await click(toggle);
+  assert.equal(panel.hidden, true);
+  await click(rows[1].querySelector('button'));
+  assert.deepEqual(sources, [first.judgment.source, middle.judgment.source]);
+ } finally {
+  await env.close();
+ }
+});
 
 test('completed analysis opens flow, evidence highlights exact quotes and navigates to expanded activity',async()=>{
  const env=await setup(async url=>json(url.includes('/source/')?sourceEvent:response([run])));

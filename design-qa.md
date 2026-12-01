@@ -31,3 +31,11 @@ final result: passed
 
 ## Follow-up polish
 - P3: small size/spacing differences from the AI concept preserve the existing product's readable type scale.
+
+# Project header card design QA
+
+final result: blocked
+
+- Target: [project header card mockup](/Users/kevin_han/.codex/generated_images/01a22b07-feb4-73c0-879b-028201f6219f/exec-1fc65f0f-904d-4ae7-bd13-442edc479e5b.png).
+- The browser access host was unavailable, so a rendered screenshot and visual comparison could not be completed.
+- The production build and 15 UI tests passed. A DOM check selected projects with and without a saved objective and verified the header content and card styling.
