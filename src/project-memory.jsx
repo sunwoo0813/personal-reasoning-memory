@@ -5,6 +5,8 @@ import ProjectDecisionMap from './project-decision-map';
 import ProjectDecisionSuggestions from './project-decision-suggestions';
 import {FiArrowRight, FiBookOpen, FiCheckCircle, FiChevronDown, FiChevronRight, FiClock, FiLink, FiShare2, FiX} from 'react-icons/fi';
 
+const showDecisionMap = false;
+
 const date = value => new Date(value).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'});
 
 const shortDate = value => { const d = new Date(value); return (d.getMonth() + 1) + '/' + d.getDate(); };
@@ -166,10 +168,10 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
   {!activeView&&<header className="memory-heading">
    <FiBookOpen aria-hidden="true"/>
    <div><h2>프로젝트 메모리</h2></div>
-   <button ref={mapTrigger} type="button" className="button secondary memory-map-trigger" aria-haspopup="dialog"
-    onClick={()=>setMapOpen(true)}><FiShare2 aria-hidden="true"/> 의사결정 지도 보기</button>
+   {showDecisionMap&&<button ref={mapTrigger} type="button" className="button secondary memory-map-trigger" aria-haspopup="dialog"
+    onClick={()=>setMapOpen(true)}><FiShare2 aria-hidden="true"/> 의사결정 지도 보기</button>}
   </header>}
-  {mapOpen&&<dialog ref={mapDialog} className="decision-map-dialog" aria-labelledby="decision-map-title"
+  {showDecisionMap&&mapOpen&&<dialog ref={mapDialog} className="decision-map-dialog" aria-labelledby="decision-map-title"
    onCancel={event=>{event.preventDefault();closeMap()}} onClick={event=>{if(event.target===event.currentTarget)closeMap()}}>
    <header className="decision-dialog-header"><div><h2 id="decision-map-title">의사결정 지도</h2>
     <p>프로젝트 시작부터 현재까지{map?.available?' · '+map.sessionCount+'개 세션':''}</p></div>
@@ -225,7 +227,7 @@ export default function ProjectMemory({projectId, objective, onSource, onStart, 
      <hr/>
      <div>
       <p className="memory-kicker">다음 질문</p>
-      {questionResolved?<p>이 질문은 의사결정 지도에서 해결됨으로 표시됐어요.</p>:latest.question ? <>
+      {questionResolved?<p>{showDecisionMap?'이 질문은 의사결정 지도에서 해결됨으로 표시됐어요.':'이 질문은 해결됐어요.'}</p>:latest.question ? <>
        <p className="memory-question-text">{latest.question.text}</p>
        <Meta><Evidence item={latest.question} onSource={onSource}/></Meta>
       </> : <p>{latest.summaryStatus === 'complete' ? '이 작업에서 확인된 남은 질문이 없어요.'
