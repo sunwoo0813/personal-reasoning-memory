@@ -1,3 +1,26 @@
+# Personal Reasoning Memory (PRM)
+
+**작업 과정과 의사결정의 근거를 보존하는 AI 기반 프로젝트 메모리**
+
+[서비스 (인증 필요)](https://personal-reasoning-memory.vercel.app/)
+
+최종 산출물만으로 복원하기 어려운 문제 해결 과정, 시도, 판단의 근거를 프로젝트 단위로 수집하고 구조화해 다시 탐색할 수 있도록 설계한 시스템입니다.
+
+## Project overview
+
+- 2026.09.01 – 2026.12.21 · 팀 캡스톤 프로젝트
+- 개인 기여: 서비스 전체 설계·개발 주도 — 확장 프로그램, DB/API, 분석 워커 및 프론트엔드
+- 수집: Chrome Extension을 통해 작업 활동을 프로젝트 단위로 기록
+- 분석: 이벤트를 에피소드로 구분하고 추론 요소 및 관계를 추출하여 근거와 연결
+- 탐색: 의사결정 흐름, 세션 요약, Trail 및 Gap 검토를 통해 작업 맥락 파악
+- Chrome Extension · Next.js · JavaScript/Node.js · Supabase/PostgreSQL · LangGraph
+
+**System flow:** Chrome Extension → Event ingestion API → Supabase → Analysis worker → Evidence-linked project views
+
+개발 단계의 프로젝트이며 로컬 모드는 단일 사용자 환경을 전제로 합니다. 운영 서비스는 인증으로 보호됩니다. 기존 설치 및 기술 문서는 아래를 참고하세요.
+
+---
+
 # PRM 수집기 (개발 중)
 
 이 프로젝트는 Chrome에서 발생하는 활동을 수집해 전용 Supabase 프로젝트에 보관합니다. 로컬 모드는 본인 PC에서 실행하며 앱 자체에 사용자 계정이나 사용자별 데이터 격리가 없습니다.
